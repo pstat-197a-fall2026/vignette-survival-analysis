@@ -20,6 +20,8 @@ vignette-survial-analysis
 |-- data
 |   |-- raw
 |       |-- WA_Fn-UseC_-Telco-Customer-Churn.csv
+|   |-- processed
+|       |-- telco_clean.rds
 |-- scripts
 |   |-- data_cleaning.R
 |
