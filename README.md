@@ -11,7 +11,9 @@ Vignette on survival analysis of customer churn using Kaplan-Meier curves, the l
 
 ## Vignette Abstract
 
-Finish later \## Repository Contents
+Finish later
+
+## Repository Contents
 
 ```         
 vignette-survial-analysis
