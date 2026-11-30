@@ -28,6 +28,10 @@ vignette-survial-analysis
 |       |-- telco_clean.rds
 |
 |-- figure
+|   |-- fig-cox-loglog-contract.png
+|   |-- fig-cox-predicted-profiles.png
+|   |-- fig-cox-schoenfeld.png
+|   |-- fig-cox-test-riskgroups.png
 |   |-- fig-km-contract.png
 |   |-- fig-km-internet.png
 |   |-- fig-km-overall.png
@@ -36,10 +40,14 @@ vignette-survial-analysis
 |
 |-- scripts
 |   |-- cox_regression.R
+|   |-- Cox-assumptions-prediction.R
 |   |-- data_cleaning.R
 |   |-- kaplan-meier.R
 |   |-- Log-rank-test.R
+|   |-- replication-script.R
 |
+|
+|-- vignette-survival-analysis.html
 |-- vignette-survival-analysis.qmd
 |-- vignette-survival-analysis.Rproj
 |
