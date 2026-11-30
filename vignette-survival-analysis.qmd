@@ -266,6 +266,146 @@ The Cox model assumes that hazard ratios stay constant across tenure. The next s
 
 ## Checking assumptions and predicting churn time
 
+The Cox model gave us one hazard ratio per variable. For example, two-year customers had a hazard ratio of 0.022 compared to month-to-month customers. But a single number only makes sense if that ratio is the **same at every point in time**: in month 1, month 24 and month 70. This is the **proportional hazards (PH) assumption**, and it is the main assumption of the Cox model. In this section we:
+
+1.  check whether the assumption holds, both visually and with a formal test,
+2.  fix the model where it doesn't hold, and
+3.  use the fixed model to predict *when* a given customer is likely to cancel, then check those predictions on customers the model has never seen.
+
+The full annotated code is in `scripts/Cox-assumptions-prediction.R`.
+
+```{r}
+#| label: ph-setup
+library(survival)
+library(survminer)
+library(ggplot2)
+
+telco <- readRDS("data/processed/telco_clean.rds")
+
+# Same model as the Cox regression section
+churn_cox <- coxph(
+  Surv(tenure, event) ~ Contract + InternetService +
+    PaymentMethod + SeniorCitizen,
+  data = telco
+)
+
+# Colorblind-safe colors for the three groups we compare in each plot
+grp_cols <- c("#257de0", "#f47230", "#00b894")
+```
+
+### Step 1: A visual check with log-log curves
+
+If hazards are proportional, plotting $\log(-\log \hat S(t))$ against $\log t$ for each group gives roughly **parallel** curves. Curves that move closer together, further apart or cross mean the hazard ratio is changing over time. We can get this plot from the Kaplan-Meier fit by adding `fun = "cloglog"`.
+
+```{r}
+#| label: fig-loglog
+#| fig-cap: "Log-log survival curves by contract type. Parallel curves would support proportional hazards."
+#| fig-width: 8
+#| fig-height: 5
+km_contract <- survfit(Surv(tenure, event) ~ Contract, data = telco)
+
+ggsurvplot(
+  km_contract, data = telco, fun = "cloglog",
+  palette = grp_cols, linetype = c("solid", "dashed", "dotted"),
+  censor = FALSE,
+  legend.title = "Contract", legend.labs = levels(telco$Contract),
+  xlab = "Months subscribed (log scale)", ylab = "log(-log(survival))",
+  ggtheme = theme_bw()
+)
+```
+
+The curves are clearly **not** parallel. The month-to-month curve is far above the others at the start, and the one- and two-year curves climb steeply later on and close the gap. The raw cancellation counts show why:
+
+```{r}
+#| label: churn-by-period
+churned <- telco[telco$event == 1, ]
+table(Contract = churned$Contract,
+      Months   = cut(churned$tenure, breaks = c(0, 12, 24, 36, 48, 60, 72)))
+```
+
+Month-to-month customers cancel mostly in their first year. Two-year customers have **zero** cancellations in their first 24 months because the contract locks them in, and their cancellations only show up later. A contract doesn't lower the risk of cancelling by a fixed percentage forever. It *delays* cancellation, and one hazard ratio can't describe that.
+
+### Step 2: A formal test with Schoenfeld residuals
+
+`cox.zph()` tests each variable for a hazard ratio that changes over time.
+
+- $H_0$: the hazard ratio is constant over time (PH holds)
+- $H_A$: the hazard ratio changes over time
+
+A small p-value means the variable violates PH, and the `GLOBAL` row tests all variables together.
+
+```{r}
+#| label: zph-test
+ph_test <- cox.zph(churn_cox)
+ph_test
+```
+
+Contract has by far the largest test statistic ($\chi^2 = 107$). Internet service and payment method are also significant, while senior citizen status is fine ($p = 0.44$).
+
+::: callout-note
+## A p-value isn't the whole story
+
+With 7,032 customers this test has a lot of power, so even small, harmless drifts come out "significant." Always look at the residual plot to see how *big* the drift is.
+:::
+
+The plots below show the estimated log hazard ratio at each tenure, $\beta(t)$, with a 95% band. The red line is the single constant value the Cox model assumed. If PH holds, the black curve should stay close to the red line.
+
+```{r}
+#| label: fig-schoenfeld
+#| fig-cap: "Estimated log hazard ratio over time (black, with 95% band) versus the constant value assumed by the Cox model (red)."
+#| fig-width: 10
+#| fig-height: 7
+ph_test_coef <- cox.zph(churn_cox, terms = FALSE)  # one test per coefficient
+
+plot_beta <- function(coef_name, title) {
+  i <- which(names(coef(churn_cox)) == coef_name)
+  plot(ph_test_coef[i], resid = FALSE, main = title,
+       xlab = "Months subscribed", ylab = "log hazard ratio, beta(t)")
+  abline(h = coef(churn_cox)[coef_name], col = "red", lwd = 2)
+  abline(h = 0, lty = 3, col = "grey50")
+}
+
+par(mfrow = c(2, 2))
+plot_beta("ContractTwo year",                     "Two-year vs month-to-month")
+plot_beta("InternetServiceFiber optic",           "Fiber optic vs no internet")
+plot_beta("PaymentMethodCredit card (automatic)", "Credit card vs mailed check")
+plot_beta("SeniorCitizenYes",                     "Senior vs non-senior")
+```
+
+- **Two-year vs month-to-month:** $\beta(t)$ stays near $-4$ (a hazard ratio of about 0.02) for the first 30 or so months, then climbs past 0 by about month 60. The contract protects strongly while it locks customers in, and that protection fades once they're free to leave. This is a clear violation.
+- **Fiber optic and credit card:** some drift in the first few months, then they stay close to the red line. This is a mild violation.
+- **Senior citizen:** the red line stays inside the band the whole time.
+
+### Step 3: Fixing the violation by stratifying on contract
+
+A common fix is to **stratify** on the problem variable. `strata(Contract)` gives each contract type its own baseline hazard, i.e. its own curve shape over time, so we no longer force one hazard ratio on contract. The other variables still get one hazard ratio each, shared across the three contract types.
+
+The trade-off is that the model no longer reports a hazard ratio for contract. That's fine here: the Kaplan-Meier and log-rank sections already showed how much contract matters, and we just saw that its effect isn't constant anyway.
+
+```{r}
+#| label: strat-model
+churn_cox_strat <- coxph(
+  Surv(tenure, event) ~ strata(Contract) + InternetService +
+    PaymentMethod + SeniorCitizen,
+  data = telco
+)
+
+# How much did the other hazard ratios change?
+round(cbind(
+  original   = exp(coef(churn_cox))[-(1:2)],  # drop the two contract terms
+  stratified = exp(coef(churn_cox_strat))
+), 3)
+```
+
+The remaining hazard ratios barely move. Fiber optic customers still have about 1.9 times the churn hazard of customers without internet, and customers on automatic payments (bank transfer or credit card) still have about half the hazard of mailed-check payers. **The conclusions from the Cox section hold up after the contract problem is fixed.**
+
+```{r}
+#| label: strat-zph
+cox.zph(churn_cox_strat)
+```
+
+Internet service and payment method still test as significant, but as the residual plots showed, their drift is modest. Given the sample size, we report this as a limitation rather than stratifying on every variable, which would leave the model with almost nothing to estimate.
+
 ## References
 
 - IBM. *Telco Customer Churn* \[Data set\]. Kaggle, uploaded by BlastChar. [Dataset](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) [kaggle.com](https://www.kaggle.com/blastchar/telco-customer-churn/notebooks?utm_source=chatgpt.com)
