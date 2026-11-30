@@ -1,6 +1,6 @@
-# vignette-survival-analysis
-
 Vignette on survival analysis of customer churn using Kaplan-Meier curves, the log-rank test and Cox proportional hazards models in R, with telecom customer data.
+
+# vignette-survival-analysis
 
 ## Contributors
 
@@ -20,7 +20,7 @@ Checking the proportional hazards assumption shows that contract type violates i
 ## Repository Contents
 
 ```         
-vignette-survial-analysis
+vignette-survival-analysis
 |-- data
 |   |-- raw
 |       |-- WA_Fn-UseC_-Telco-Customer-Churn.csv

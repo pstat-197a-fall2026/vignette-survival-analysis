@@ -213,7 +213,7 @@ Kaplan-Meier shows what the curves look like, but not whether the differences ar
 
 ## Log-rank test
 
-### **Cox proportional hazards regression**
+## Cox proportional hazards regression 
 
 The log-rank test compares retention curves across groups. Cox regression lets us ask whether contract type is associated with churn after accounting for internet service, payment method, and senior status.
 
@@ -410,9 +410,9 @@ Internet service and payment method still test as significant, but as the residu
 
 Now we can answer the "when" question. With `survfit()` and `newdata`, the stratified model predicts a full survival curve for any customer profile: $\hat S(t)$, the probability they're still subscribed at month $t$. From each curve we read off three predictions:
 
--   **Predicted median time to cancel:** when $\hat S(t)$ drops below 0.5
--   **Probability of cancelling within a year:** $1 - \hat S(12)$
--   **Restricted mean survival time (RMST):** the expected number of months subscribed out of the first 72 (the longest tenure in the data)
+- **Predicted median time to cancel:** when $\hat S(t)$ drops below 0.5
+- **Probability of cancelling within a year:** $1 - \hat S(12)$
+- **Restricted mean survival time (RMST):** the expected number of months subscribed out of the first 72 (the longest tenure in the data)
 
 We'll compare three example customers:
 
@@ -474,9 +474,9 @@ ggplot(pred_df, aes(time, surv, colour = profile, fill = profile)) +
   theme(legend.position = "bottom", legend.direction = "vertical")
 ```
 
--   **Customer A** (month-to-month, fiber, electronic check, senior) has a predicted median time to cancel of **24 months**, a 37% chance of cancelling within the first year, and is expected to stay about 30 of the first 72 months.
--   **Customer B** (month-to-month, DSL, credit card) has a predicted median of **65 months**, a 17% chance of cancelling in the first year, and an expected stay of about 50 months.
--   **Customer C** (two-year, DSL, credit card) never reaches the median. About 95% are still subscribed at month 72, and the expected stay is nearly the full 72 months.
+- **Customer A** (month-to-month, fiber, electronic check, senior) has a predicted median time to cancel of **24 months**, a 37% chance of cancelling within the first year, and is expected to stay about 30 of the first 72 months.
+- **Customer B** (month-to-month, DSL, credit card) has a predicted median of **65 months**, a 17% chance of cancelling in the first year, and an expected stay of about 50 months.
+- **Customer C** (two-year, DSL, credit card) never reaches the median. About 95% are still subscribed at month 72, and the expected stay is nearly the full 72 months.
 
 A and B have the **same contract**, so the 41-month gap between their medians comes entirely from internet service, payment method and senior status. That's the kind of insight a Kaplan-Meier curve on one variable can't give us.
 
@@ -542,11 +542,11 @@ The groups separate clearly and in the right order. About 36% of the high-risk g
 
 ### Takeaways
 
--   **Always check the PH assumption** after fitting a Cox model, with log-log plots, `cox.zph()` and residual plots. With large samples, judge the size of the drift from the plots, not just the p-value.
--   **Contract type violates PH** because contracts *delay* cancellation rather than lowering the risk by a fixed proportion forever.
--   **Stratifying by contract** fixes the main violation, and the other hazard ratios barely change.
--   The stratified model **predicts a full survival curve** for any customer, which gives a predicted median time to cancel, a 12-month churn probability and the expected months subscribed.
--   On held-out customers the model ranks who cancels first about **81%** of the time.
+- **Always check the PH assumption** after fitting a Cox model, with log-log plots, `cox.zph()` and residual plots. With large samples, judge the size of the drift from the plots, not just the p-value.
+- **Contract type violates PH** because contracts *delay* cancellation rather than lowering the risk by a fixed proportion forever.
+- **Stratifying by contract** fixes the main violation, and the other hazard ratios barely change.
+- The stratified model **predicts a full survival curve** for any customer, which gives a predicted median time to cancel, a 12-month churn probability and the expected months subscribed.
+- On held-out customers the model ranks who cancels first about **81%** of the time.
 
 ## References
 
