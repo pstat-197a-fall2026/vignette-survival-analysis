@@ -228,7 +228,89 @@ The same code works for any other variable. Just swap `Contract` for `InternetSe
 
 Kaplan-Meier shows what the curves look like, but not whether the differences are statistically real (the log-rank test), or which factors matter once the others are accounted for (the Cox model). For example fiber customers may also tend to be month-to-month.
 
-## Log-rank test
+## Log-Rank test
+
+The Kaplan-Meier curves all look different. However the curves are made from a sample and thus always are a bit different even when the groups behave the same. The log-rank test checks whether the curves are actually real or just due to random chance/noise.
+
+### The hypotheses
+
+- $H_0$: Every group has the identical survival curves.
+- $H_A$: At least one group's curve is different.
+
+We use a significance level of 0.05, so we reject $H_0$ when the p-value is below 0.05.
+
+### How the test works
+
+The test compares the amount of cancellations we observed vs the number expected if the null hypothesis was true.
+
+For example in month 5.4% of the customers cancel. If contract type didn't matter, each contract group should lose about 5.4% of its customers that month. The test adds up the expected number of cancellations for each month.
+
+If the expected and observed totals are close, that means the groups behave alike. If they are far apart, the test gives a large $\chi^2$ statistic and a small p-value.
+
+### Contract type
+
+`survdiff()` runs the test. It uses the same `Surv(tenure, event) ~ group` formula as `survfit()`.
+
+```{r}
+log_rank_contract <- survdiff(Surv(tenure, event) ~ Contract, data = telco)
+log_rank_contract
+```
+
+How to read the output:
+
+- `N`: customers in each group
+- `Observed`: cancellations that actually happened, $O_g$
+- `Expected`: cancellations expected under $H_0$, $E_g$
+- `(O-E)^2/E` and `(O-E)^2/V`: how much each group contributes to the overall difference
+- The bottom line gives the $\chi^2$ statistic, its degrees of freedom and the p-value
+
+The test gives $\chi^2 = 2353$ on 2 degrees of freedom with $p < 2 \times 10^{-16}$, so we reject $H_0$. Thus survival differs by contract type. Month to month customers cancelled far more than expected (1655 observed vs 708 expected). While 1 year (166 vs 471) and 2 year customers (48 vs 690) cancelled far less than expected.
+
+### The other variables
+
+The same code works for the other three variables:
+
+```{r}
+log_rank_internet <- survdiff(Surv(tenure, event) ~ InternetService, data = telco)
+log_rank_internet
+
+log_rank_payment <- survdiff(Surv(tenure, event) ~ PaymentMethod, data = telco)
+log_rank_payment
+
+log_rank_senior <- survdiff(Surv(tenure, event) ~ SeniorCitizen, data = telco)
+log_rank_senior
+```
+
+All four tests have $p < 2 \times 10^{-16}$, so we reject $H_0$ every time: survival differs for every variable.
+
+- Contract ($\chi^2 = 2353$): month-to-month customers cancelled more than expected (1655 observed vs 708 expected).
+- Payment method ($\chi^2 = 856$): electronic check customers cancelled more than expected (1071 vs 528).
+- Internet service ($\chi^2 = 520$): fiber optic customers cancelled more than expected (1297 vs 832).
+- Senior citizen ($\chi^2 = 110$): seniors cancelled more than expected (476 vs 309).
+
+Contract has by far the largest $\chi^2$, so it is the best estimator to predict customers churn. These results match what we saw in the Kaplan-Meier curves.
+
+### Which groups differ? Pairwise tests
+
+The log-rank test only tells us that *at least one* group is different not which ones. To see that we can use `pairwise_survdiff()` tests on every pair of groups. We also use Bonferroni correction because running many tests makes false positives more likely.
+
+```{r}
+pairwise_survdiff(Surv(tenure, event) ~ Contract,
+                  data = telco, p.adjust.method = "bonferroni")
+pairwise_survdiff(Surv(tenure, event) ~ InternetService,
+                  data = telco, p.adjust.method = "bonferroni")
+pairwise_survdiff(Surv(tenure, event) ~ PaymentMethod,
+                  data = telco, p.adjust.method = "bonferroni")
+```
+
+For contract and internet service every group differs from every other group. For payment method bank transfer and credit card are not significantly different, which matches their overlapping Kaplan-Meier curves. We also skiped senior status because it only has two groups.
+
+### Limitations of the log-rank test
+
+- The log-rank test tells us if the curves differ, but it doesn't tell us by how much.
+- The test only looks at one variable at a time, so it can't tell if variables overlap.
+- The test loses power when curves cross or converge. For example, mailed check customers (308 observed vs 327 expected) have many early cancellations but fewer later ones, so they cancel out.
+- It only tests the total number of cancellations and doesn't take into account the shape of the curve.
 
 ## Cox proportional hazards regression 
 
