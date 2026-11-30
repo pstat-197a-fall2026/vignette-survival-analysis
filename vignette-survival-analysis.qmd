@@ -4,11 +4,12 @@ subtitle: "Kaplan-Meier curves, log-rank tests, and Cox proportional hazard mode
 author: "Abigaile Co, Khoi Huynh, Issac Luna, Pranavi Gandikota"
 date: Fall 2026
 format:
-  html: true
-  toc-depth: 3
-  number-sections: true
-  code-overflow: wrap
-  embed-resources: true
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-overflow: wrap
+    embed-resources: true
 editor: visual
 execute:
   warning: false
