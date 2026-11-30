@@ -17,22 +17,12 @@ execute:
 
 ## Introduction
 
-
-
 ## The data
-
-
 
 ## Kaplan Meier Curves
 
-
-
 ## Log-rank test
 
-
-
 ## Checking assumptions and predicting churn time
-
-
 
 ## References

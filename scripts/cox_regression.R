@@ -1,8 +1,7 @@
 # Cox Proportional Hazards Regression for Customer Churn
 
-# Question: At the same number of months subscribed, do customers on
-# different contracts cancel at different rates after accounting for
-# internet service, payment method, and senior citizen status?
+# Question: At the same number of months subscribed, do customers on different contracts cancel at 
+# different rates after accounting forinternet service, payment method, and senior citizen status?
 
 library(survival)
 
