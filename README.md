@@ -11,7 +11,11 @@ Vignette on survival analysis of customer churn using Kaplan-Meier curves, the l
 
 ## Vignette Abstract
 
-Finish later
+Survival analysis models the time until an event happens, even when some subjects haven't experienced the event yet (censoring). Our example data is the IBM Telco Customer Churn dataset: 7,032 customers, of whom 1,869 (26.6%) cancelled, with tenure measured in months (1–72). Customers who were still subscribed at the end of the data are treated as censored.
+
+We start with Kaplan-Meier curves. About 84% of customers are still subscribed after one year, and month-to-month customers cancel much faster than one- and two-year contract customers (median time to cancel: 35 months). Log-rank tests confirm that survival differs by contract type, internet service, payment method and senior status (all p < 0.001). A Cox proportional hazards model then estimates each factor's effect while adjusting for the others. Two-year contracts have about 98% lower churn hazard than month-to-month, fiber optic customers have about 1.9 times the hazard of customers without internet, and automatic payments roughly halve the hazard. The model's C-index is 0.82.
+
+Checking the proportional hazards assumption shows that contract type violates it, because contracts delay cancellation rather than lowering risk by a constant amount. Stratifying by contract fixes this and leaves the other hazard ratios nearly unchanged. Finally, we use the stratified model to predict survival curves for individual customers, including their predicted median time to cancel. On a held-out test set, it correctly ranks which customer cancels first 81% of the time.
 
 ## Repository Contents
 
