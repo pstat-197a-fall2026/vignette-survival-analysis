@@ -219,7 +219,7 @@ The log-rank test compares retention curves across groups. Cox regression lets u
 
 The churn hazard is the rate at which customers are still subscribed at a given tenure cancel. A hazard ratio compares that rate between groups. A ratio of 1 indicates equal hazards, and a ratio below 1 indicates a lower estimated hazard than in the reference group.
 
-### Fit the Cox model
+#### Fit the Cox model
 
 `Surv(tenure, event)` gives the model each customer's observed subscription length and whether they canceled. We use month-to-month contracts as the reference group.
 
@@ -233,7 +233,7 @@ churn_cox <- coxph(
 )
 ```
 
-### Interpret the hazard ratios
+#### Interpret the hazard ratios
 
 Each dot in the forest plot shows an adjusted hazard ratio. The horizontal lines show 95% confidence intervals, and the dashed line at 1 marks equal hazards.
 
@@ -267,3 +267,9 @@ The Cox model assumes that hazard ratios stay constant across tenure. The next s
 ## Checking assumptions and predicting churn time
 
 ## References
+
+- IBM. *Telco Customer Churn* \[Data set\]. Kaggle, uploaded by BlastChar. [Dataset](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) [kaggle.com](https://www.kaggle.com/blastchar/telco-customer-churn/notebooks?utm_source=chatgpt.com)
+
+- Rickert, J. (2017, September 25). *Survival Analysis with R*. R Views. [R walkthrough](https://rviews.rstudio.com/2017/09/25/survival-analysis-with-r/?utm_source=chatgpt.com) [R Views](https://rviews-beta.rstudio.com/2017/09/25/survival-analysis-with-r/?utm_source=chatgpt.com)
+
+- Kleinbaum, D. G., & Klein, M. (2012). *Survival Analysis: A Self-Learning Text* (3rd ed.). Springer. [Textbook](https://doi.org/10.1007/978-1-4419-6646-9)
