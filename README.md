@@ -22,8 +22,22 @@ vignette-survial-analysis
 |       |-- WA_Fn-UseC_-Telco-Customer-Churn.csv
 |   |-- processed
 |       |-- telco_clean.rds
+|
+|-- figure
+|   |-- fig-km-contract.png
+|   |-- fig-km-internet.png
+|   |-- fig-km-overall.png
+|   |-- fig-km-payment.png
+|   |-- fig-km-senior.png
+|
 |-- scripts
+|   |-- cox_regression.R
 |   |-- data_cleaning.R
+|   |-- kaplan-meier.R
+|   |-- Log-rank-test.R
+|
+|-- vignette-survival-analysis.qmd
+|-- vignette-survival-analysis.Rproj
 |
 |-- README.md
 |-- LICENSE
