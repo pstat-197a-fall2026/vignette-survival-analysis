@@ -65,7 +65,7 @@ summary(km_contract, times = c(12,72))
 p_contract <- ggsurvplot(
   km_contract, data = telco,
   conf.int = TRUE, risk.table = TRUE, risk.table.height = 0.3,
-  legend.title = "Contract", legened.labs = levels(telco$Contract),
+  legend.title = "Contract", legend.labs = levels(telco$Contract),
   xlab = "Months subscribed", ylab = "Probability still subscribed",
   break.time.by = 12, title = "Survival by contract type",
   ggtheme = theme_bw()
@@ -88,7 +88,7 @@ summary(km_internet, times = c(12, 72))
 p_internet <- ggsurvplot(
   km_internet, data = telco,
   conf.int = TRUE, risk.table = TRUE, risk.table.height = 0.3,
-  legend.title = "Internet", legened.labs = levels(telco$InternetService),
+  legend.title = "Internet", legend.labs = levels(telco$InternetService),
   xlab = "Months subscribed", ylab = "Probability still subscribed",
   break.time.by = 12, title = "Survival by internet service",
   ggtheme = theme_bw()
@@ -108,7 +108,7 @@ summary(km_payment, times = c(12, 72))
 p_payment <- ggsurvplot(
   km_payment, data = telco,
   conf.int = TRUE, risk.table = TRUE, risk.table.height = 0.3,
-  legend.title = "Payment", legened.labs = c("Mailed check", "Bank transfer", "Credit card", "Electronic check"),
+  legend.title = "Payment", legend.labs = c("Mailed check", "Bank transfer", "Credit card", "Electronic check"),
   xlab = "Months subscribed", ylab = "Probability still subscribed",
   break.time.by = 12, title = "Survival by payment method",
   ggtheme = theme_bw()
@@ -127,7 +127,7 @@ summary(km_senior, times = c(12, 72))
 p_senior <- ggsurvplot(
   km_senior, data = telco,
   conf.int = TRUE, risk.table = TRUE, risk.table.height = 0.3,
-  legend.title = "Senior citizen", legened.labs = levels(telco$SeniorCitizen),
+  legend.title = "Senior citizen", legend.labs = levels(telco$SeniorCitizen),
   xlab = "Months subscribed", ylab = "Probability still subscribed",
   break.time.by = 12, title = "Survival by senior citizen status",
   ggtheme = theme_bw()
