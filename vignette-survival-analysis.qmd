@@ -1,7 +1,7 @@
 ---
 title: "Survival Analysis: Predicting Customer Churn"
 subtitle: "Kaplan-Meier curves, log-rank tests, and Cox proportional hazard models"
-author: "Abigaile Co, Khoi Huynh, Issac Luna, Pranavi Gandikota"
+author: "Abigaile Co, Khoi Huynh, Isaac Luna, Pranavi Gandikota"
 date: Fall 2026
 format:
   html:
@@ -51,7 +51,7 @@ There are 7,043 customers and 21 variables. The ones we focus on are:
 | `PaymentMethod` | Mailed check, Bank transfer, Credit card, or Electronic check |
 | `SeniorCitizen` | Whether the customer is a senior citizen |
 
-`tenure` and `Churn` become the two survival variables. The other four are customers characteristics we compare throughout the vignette, to so see which kinds of customers cancel sooner.
+`tenure` and `Churn` become the two survival variables. The other four are customer characteristics we compare throughout the vignette, to see which kinds of customers cancel sooner.
 
 ### Two variables every survival analysis needs
 
@@ -79,20 +79,20 @@ telco_raw |>
   filter(is.na(TotalCharges)) |>
   select(customerID, tenure, Churn, TotalCharges)
 ```
-From the table observe a clear pattern here, every one of them has `tenure = 0`, and none of them have canceled. We can confirm that these are exactly the tenure-0 customers, with no others:
+The table shows a clear patteren: every one of them has `tenure = 0`, and none of them have canceled. We can confirm that these are exactly the tenure-0 customers, with no others:
 
 ```{r}
 telco_raw |>
   count(tenure_zero = tenure == 0, charges_missing = is.na(TotalCharges))
 ```
-The two groups match perfeclty with 11 customers having both `tenure = 0` and a missing `TotalCharges`, and everyone else has neither. These look like brand new customers who has signed up but have not be billed yet.
+The two groups match perfectly with 11 customers having both `tenure = 0` and a missing `TotalCharges`, and everyone else has neither. These look like brand new customers who has signed up but have not be billed yet.
 
-Since they were observed for 0 months without canceling, they tell us nothing about when the customers cancel, so we drop them. This does not change any of the results because a customer for 0 months is never at risk ay any month where someone cancels, so they would not be counted in any calculations anyway.
+Since they were observed for 0 months without canceling, they tell us nothing about when the customers cancel, so we drop them. This does not change any of the results because a customer for 0 months is never at risk any month where someone cancels, so they would not be counted in any calculations anyway.
 
 We also tidy up the predictors so they work well in the curves and models later:
 
 - Recode `SeniorCitizen` from 0/1 to No/Yes so it's treated as a group.
-- Collpase "No internet service" / "No phone service" into "No". `InternetService` and `PhoneService` already carry that information, and keeping it would give the Cox model duplicate variables.
+- Collapse "No internet service" / "No phone service" into "No". `InternetService` and `PhoneService` already carry that information, and keeping it would give the Cox model duplicate variables.
 - Turn the text columns into factors and choose a baseline group for each. Hazard ratios in the Cox model are compared against these baselines.
 
 ```{r}
@@ -123,7 +123,94 @@ This shows that there were 7032 customers, where 1869 of them had canceled (26.6
 
 ## Kaplan Meier Curves
 
+### Censoring
 
+Most customers in our data (73.4%) have not canceled. But, that does not imply that they never will, rather just that they have not yet when the data was collected. A customer with `tenure = 20` and `event = 0` tells us:
+
+"This customer has stayed at least 20 months. But, we don't know when, or if, they'll ever leave."
+
+This is called **right censoring**. This is primarily why regression does not work well here, or at least cover every thing we need. In particular, logistic regression throws away timing. And, linear regression on `tenure` would treat censored customers as if they had canceled, which makes churn look faster than it really is.
+
+To handle with censoring, we first can combine each customer's time and event into one object, using `Surv()`. Here are the first 10 customers:
+
+```{r}
+head(Surv(telco$tenure, telco$event), 10)
+```
+
+Each number is a customer's tenure in months. A `+` means the customer was censored. So `34+` means "observed for 34 months and still subscribed," while `2` means "canceled in month 2." Every survival function in this vignette takes `Surv(tenure, event)` as its outcome.
+
+### The survival function
+
+What we want to estimate is the **survival function**. If $T$ is the number of months until a customer cancels, then
+
+$$S(t) = P(T > t),$$
+the probability that a customer is still subscribed after $t$ months. It always starts at $S(0) = 1$, since everyone starts as a customer, and it can only go down over time.
+
+### The Kaplan-Meier Estimator
+
+We estimate $S(t)$ one month at a time. At each month $t_j$ where someone canceled, let $d_j$ be the number who canceled and $n_j$ the number still at risk (not yet canceled or censored).
+Then
+$$\hat S(t) = \prod_{t_j \ le t} \left( 1 - \frac{d_j}{n_j} \right)$$
+Censored customers count in $n_j$ while they are observed, and then leave the risk set without ever counting as a cancellation. For example, in month 1, 380 of 7032 customers cancel:
+
+$$
+\begin{aligned}
+\hat S(1) &= 1 - \frac{380}{7032} \\
+& = 0.946
+\end{aligned}
+$$
+### The overall curve
+
+`survfit()` repeats this for every month. The `~ 1` means one curve for all customers:
+
+```{r}
+km_overall <- survfit(Surv(tenure,event) ~1, data = telco)
+km_overall
+summary(km_overall, times = c(1, 12, 24, 36, 48, 60, 72))
+```
+The `survival` column is $\hat S(t)$. Also notice that month 1 matches our hand calculation from earlier! About 84% of customers are still subscribed after a year, and 59% after 72 months. Since the curve never drops to 0.5, the median is NA (more than half of the customers never canceled during the study).
+
+```{r}
+ggsurvplot(
+  km_overall, data = telco,
+  conf.int = TRUE, risk.table = TRUE,
+  xlab = "Months subscribed", ylab = "Probability still subscribed",
+  break.time.by = 12, legend = "none",
+  title = "How long do customers stay?",
+  ggtheme = theme_minimal()
+)
+```
+
+**How to read plot:** When someone cancels, the curve steps down each month, `+` marks are censored customers, the shaded band is the 95% CI, and the table shows how many customers are still at risk. The biggest drop was in month 1, where about 5% of customers canceled.
+
+### Comparing groups
+
+Putting a variable after `~` fits a separate curve for each group. Contract type show the clearest difference:
+
+```{r}
+km_contract <- survfit(Surv(tenure,event) ~ Contract, data = telco)
+km_contract
+
+ggsurvplot(
+  km_contract, data = telco,
+  conf.int = TRUE, risk.table = TRUE, risk.table.height = 0.3,
+  legend.title = "Contract", legened.labs = levels(telco$Contract),
+  xlab = "Months subscribed", ylab = "Probability still subscribed",
+  break.time.by = 12, title = "Survival by contract type",
+  ggtheme = theme_bw()
+)
+```
+About 30% of month-to-month customers cancel within a year (median 35 months), while two-year customers barely cancel at all ($\hat S(72) = 0.94$). Part of this is the contract locking in, and customers who typically choose longer contracts more often to be committed than those who are just on monthly plans.
+
+The same code works for any other variable. Just swap `Contract` for `InternetService`, `PaymentMethod`, or `SeniorCitizen`. Running these shows:
+
+- **Internet Services**: fiber optic customers cancel the most (median 65 months). Only 42% remain at 72 months, compared with 90% of customers with no internet.
+- **Payment methods:** electronic check customers cancel the most (median 47 months). Bank transfer and credit card curves nearly overlap.
+- **Senior citizens:** Seniors cancel more (median 65 months), and the gap grows over time.
+
+### Limitations of Kaplan-Meier
+
+Kaplan-Meier shows what the curves look like, but not whether the differences are statistically real (the log-rank test), or which factors matter once the others are accounted for (the Cox model). For example fiber customers may also tend to be month-to-month.
 
 ## Log-rank test
 
