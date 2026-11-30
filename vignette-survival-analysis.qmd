@@ -43,7 +43,7 @@ dim(telco_raw)
 There are 7,043 customers and 21 variables. The ones we focus on are:
 
 | Variable | Description |
-|---|---|
+|------------------------------------|------------------------------------|
 | `tenure` | Months the customer has been subscribed (0–72) |
 | `Churn` | Whether the customer canceled: `"Yes"` or `"No"` |
 | `Contract` | Month-to-month, One year, or Two year |
@@ -62,8 +62,7 @@ $$
 \texttt{tenure}_i &= \text{months customer } i \text{ was observed} \\
 \texttt{event}_i &= \begin{cases} 1 & \text{customer } i \text{ canceled} \\ 0 & \text{customer } i \text{ was still subscribed (censored)} \end{cases}
 \end{aligned}
-$$
-Notice that `tenure` is already in the data, so we just need to turn `Churn` into a 0/1 `event` column.
+$$ Notice that `tenure` is already in the data, so we just need to turn `Churn` into a 0/1 `event` column.
 
 ### Cleaning Data
 
@@ -72,6 +71,7 @@ Before we start analyzing anything, we need to check whether any values are miss
 ```{r, missing}
 colSums(is.na(telco_raw))
 ```
+
 The only column with any missing values is `TotalCharges` with 11. To investigate why this might be the case, we pull out those 11 customers and look at a few key columns:
 
 ```{r}
@@ -79,12 +79,14 @@ telco_raw |>
   filter(is.na(TotalCharges)) |>
   select(customerID, tenure, Churn, TotalCharges)
 ```
+
 The table shows a clear patteren: every one of them has `tenure = 0`, and none of them have canceled. We can confirm that these are exactly the tenure-0 customers, with no others:
 
 ```{r}
 telco_raw |>
   count(tenure_zero = tenure == 0, charges_missing = is.na(TotalCharges))
 ```
+
 The two groups match perfectly with 11 customers having both `tenure = 0` and a missing `TotalCharges`, and everyone else has neither. These look like brand new customers who has signed up but have not be billed yet.
 
 Since they were observed for 0 months without canceling, they tell us nothing about when the customers cancel, so we drop them. This does not change any of the results because a customer for 0 months is never at risk any month where someone cancels, so they would not be counted in any calculations anyway.
@@ -119,7 +121,7 @@ table(telco$event)
 
 ```
 
-This shows that there were 7032 customers, where 1869 of them had canceled (26.6%), and the other 5163 were still subscribed when the data was collected. The full cleaning code  is in `scripts/data_cleaning.R`.
+This shows that there were 7032 customers, where 1869 of them had canceled (26.6%), and the other 5163 were still subscribed when the data was collected. The full cleaning code is in `scripts/data_cleaning.R`.
 
 ## Kaplan Meier Curves
 
@@ -143,23 +145,18 @@ Each number is a customer's tenure in months. A `+` means the customer was censo
 
 What we want to estimate is the **survival function**. If $T$ is the number of months until a customer cancels, then
 
-$$S(t) = P(T > t),$$
-the probability that a customer is still subscribed after $t$ months. It always starts at $S(0) = 1$, since everyone starts as a customer, and it can only go down over time.
+$$S(t) = P(T > t),$$ the probability that a customer is still subscribed after $t$ months. It always starts at $S(0) = 1$, since everyone starts as a customer, and it can only go down over time.
 
 ### The Kaplan-Meier Estimator
 
-We estimate $S(t)$ one month at a time. At each month $t_j$ where someone canceled, let $d_j$ be the number who canceled and $n_j$ the number still at risk (not yet canceled or censored).
-Then
-$$\hat S(t) = \prod_{t_j \ le t} \left( 1 - \frac{d_j}{n_j} \right)$$
-Censored customers count in $n_j$ while they are observed, and then leave the risk set without ever counting as a cancellation. For example, in month 1, 380 of 7032 customers cancel:
+We estimate $S(t)$ one month at a time. At each month $t_j$ where someone canceled, let $d_j$ be the number who canceled and $n_j$ the number still at risk (not yet canceled or censored). Then $$\hat S(t) = \prod_{t_j \ le t} \left( 1 - \frac{d_j}{n_j} \right)$$ Censored customers count in $n_j$ while they are observed, and then leave the risk set without ever counting as a cancellation. For example, in month 1, 380 of 7032 customers cancel:
 
 $$
 \begin{aligned}
 \hat S(1) &= 1 - \frac{380}{7032} \\
 & = 0.946
 \end{aligned}
-$$
-### The overall curve
+$$ \### The overall curve
 
 `survfit()` repeats this for every month. The `~ 1` means one curve for all customers:
 
@@ -168,6 +165,7 @@ km_overall <- survfit(Surv(tenure,event) ~1, data = telco)
 km_overall
 summary(km_overall, times = c(1, 12, 24, 36, 48, 60, 72))
 ```
+
 The `survival` column is $\hat S(t)$. Also notice that month 1 matches our hand calculation from earlier! About 84% of customers are still subscribed after a year, and 59% after 72 months. Since the curve never drops to 0.5, the median is NA (more than half of the customers never canceled during the study).
 
 ```{r}
@@ -200,6 +198,7 @@ ggsurvplot(
   ggtheme = theme_bw()
 )
 ```
+
 About 30% of month-to-month customers cancel within a year (median 35 months), while two-year customers barely cancel at all ($\hat S(72) = 0.94$). Part of this is the contract locking in, and customers who typically choose longer contracts more often to be committed than those who are just on monthly plans.
 
 The same code works for any other variable. Just swap `Contract` for `InternetService`, `PaymentMethod`, or `SeniorCitizen`. Running these shows:
@@ -213,6 +212,12 @@ The same code works for any other variable. Just swap `Contract` for `InternetSe
 Kaplan-Meier shows what the curves look like, but not whether the differences are statistically real (the log-rank test), or which factors matter once the others are accounted for (the Cox model). For example fiber customers may also tend to be month-to-month.
 
 ## Log-rank test
+
+**Cox proportional hazards regression**
+
+The log-rank test compares retention curves across groups. Cox regression lets us ask whether contract type is associated with churn after accounting for internet service, payment method, and senior status.
+
+The churn hazard is the rate at which customers are still subscribed at a given tenure cancel. A hazard ratio compares that rate between groups. A ratio of 1 indicates equal hazards, and a ratio below 1 indicates a lower estimated hazard than in the reference group.
 
 ## Checking assumptions and predicting churn time
 
