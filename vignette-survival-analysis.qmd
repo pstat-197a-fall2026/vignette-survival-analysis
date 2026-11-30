@@ -1,0 +1,38 @@
+---
+title: "Survival Analysis: Predicting Customer Churn"
+subtitle: "Kaplan-Meier curves, log-rank tests, and Cox proportional hazard models"
+author: "Abigaile Co, Khoi Huynh, Issac Luna, Pranavi Gandikota"
+date: Fall 2026
+format:
+  html: true
+  toc-depth: 3
+  number-sections: true
+  code-overflow: wrap
+  embed-resources: true
+editor: visual
+execute:
+  warning: false
+  message: false
+---
+
+## Introduction
+
+
+
+## The data
+
+
+
+## Kaplan Meier Curves
+
+
+
+## Log-rank test
+
+
+
+## Checking assumptions and predicting churn time
+
+
+
+## References
