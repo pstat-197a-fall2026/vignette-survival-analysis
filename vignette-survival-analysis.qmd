@@ -17,6 +17,23 @@ execute:
 ---
 
 ## Introduction
+Subscription companies lose money every time a customer cancels, so it helps to know not just whether a customer will leave, but when. A customer likely to cancel next month needs attention now. One likely to cancel in five years can wait. Questions like "how long until something happens?" come up across many fields: how long patients survive after a treatment, how long a machine part lasts before failing, or how long an employee stays at a company. The set of methods built for these questions is called survival analysis, and the "something" is called the event.
+
+Survival analysis needs its own methods because of censoring. When the data is collected, many subjects haven't experienced the event yet. In our data, most customers are still subscribed, so we know how long they've stayed so far but not when, or if, they'll leave. Ordinary methods like linear or logistic regression either throw that information away or treat it incorrectly. Survival analysis uses every customer's time, whether they cancelled or not.
+
+In this vignette we use survival analysis to answer two questions about customers of a telecom company:
+
+When are customers likely to cancel?
+Which factors (contract type, internet service, payment method and senior status) make customers leave sooner?
+
+We build up the answer one method at a time:
+
+Kaplan-Meier curves estimate the probability that a customer is still subscribed after a given number of months, and let us compare those curves between groups.
+Log-rank tests check whether the differences between groups' curves are statistically significant.
+Cox proportional hazards regression estimates how much each factor raises or lowers the risk of cancelling, while adjusting for the others.
+Checking the Cox model's assumptions shows how to tell when the model can be trusted and how to fix it when it can't. We then use the fixed model to predict when individual customers are likely to cancel.
+
+To follow along, you should be comfortable with basic R and with linear or logistic regression. No prior survival analysis is assumed. All of the code needed to reproduce the results is in the scripts/ folder, and scripts/replication-script.R runs everything from start to finish.
 
 ## The data
 
