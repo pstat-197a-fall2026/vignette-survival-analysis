@@ -20,7 +20,110 @@ execute:
 
 ## The data
 
+We used the [IBM Telco Customer Churn dataset](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) from Kaggle. Each row is one customer of the telecom company, with the services they signed up for, their account details, how many months they've been a customer (`tenure`), and whether they canceled (`Churn`).
+
+First, we load the packages we need for the whole vignette:
+
+- `dplyr` for cleaning and reshaping the data
+- `readr` for reading the CSV file
+- `survival` for the core survival analysis functions: `Surv()`, `survfit()`, `survdiff()`, and `coxph()`
+- `survminer` for plotting Kaplan-Meier curves with `ggsurvplot()`
+
+```{r, setup}
+library(dplyr)
+library(readr)
+library(survival)
+library(survminer)
+
+telco_raw <- read_csv("data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv", show_col_types = FALSE)
+
+dim(telco_raw)
+```
+
+There are 7,043 customers and 21 variables. The ones we focus on are:
+
+| Variable | Description |
+|---|---|
+| `tenure` | Months the customer has been subscribed (0–72) |
+| `Churn` | Whether the customer canceled: `"Yes"` or `"No"` |
+| `Contract` | Month-to-month, One year, or Two year |
+| `InternetService` | No, DSL, or Fiber optic |
+| `PaymentMethod` | Mailed check, Bank transfer, Credit card, or Electronic check |
+| `SeniorCitizen` | Whether the customer is a senior citizen |
+
+`tenure` and `Churn` become the two survival variables. The other four are customers characteristics we compare throughout the vignette, to so see which kinds of customers cancel sooner.
+
+### Two variables every survival analysis needs
+
+Every survival analysis needs a **time** variable (how long each person was observed) and an **event** variable (whether the event happened during that time):
+
+$$
+\begin{aligned}
+\texttt{tenure}_i &= \text{months customer } i \text{ was observed} \\
+\texttt{event}_i &= \begin{cases} 1 & \text{customer } i \text{ canceled} \\ 0 & \text{customer } i \text{ was still subscribed (censored)} \end{cases}
+\end{aligned}
+$$
+Notice that `tenure` is already in the data, so we just need to turn `Churn` into a 0/1 `event` column.
+
+### Cleaning Data
+
+Before we start analyzing anything, we need to check whether any values are missing.
+
+```{r, missing}
+colSums(is.na(telco_raw))
+```
+The only column with any missing values is `TotalCharges` with 11. To investigate why this might be the case, we pull out those 11 customers and look at a few key columns:
+
+```{r}
+telco_raw |>
+  filter(is.na(TotalCharges)) |>
+  select(customerID, tenure, Churn, TotalCharges)
+```
+From the table observe a clear pattern here, every one of them has `tenure = 0`, and none of them have canceled. We can confirm that these are exactly the tenure-0 customers, with no others:
+
+```{r}
+telco_raw |>
+  count(tenure_zero = tenure == 0, charges_missing = is.na(TotalCharges))
+```
+The two groups match perfeclty with 11 customers having both `tenure = 0` and a missing `TotalCharges`, and everyone else has neither. These look like brand new customers who has signed up but have not be billed yet.
+
+Since they were observed for 0 months without canceling, they tell us nothing about when the customers cancel, so we drop them. This does not change any of the results because a customer for 0 months is never at risk ay any month where someone cancels, so they would not be counted in any calculations anyway.
+
+We also tidy up the predictors so they work well in the curves and models later:
+
+- Recode `SeniorCitizen` from 0/1 to No/Yes so it's treated as a group.
+- Collpase "No internet service" / "No phone service" into "No". `InternetService` and `PhoneService` already carry that information, and keeping it would give the Cox model duplicate variables.
+- Turn the text columns into factors and choose a baseline group for each. Hazard ratios in the Cox model are compared against these baselines.
+
+```{r}
+telco <- telco_raw |>
+  filter(tenure > 0) |>
+  mutate(
+    event = if_else(Churn == "Yes", 1L, 0L) # 1 = canceled, 0 = censored
+  ) |>
+  mutate(
+  SeniorCitizen = if_else(SeniorCitizen == 1, "Yes", "No"),
+  across(c(OnlineSecurity, OnlineBackup, DeviceProtection,
+           TechSupport, StreamingTV, StreamingMovies),
+         ~ if_else(.x == "No internet service", "No", .x)),
+  MultipleLines = if_else(MultipleLines == "No phone service", "No", MultipleLines),
+  across(where(is.character) & !customerID, as.factor),
+  Contract = relevel(Contract, ref = "Month-to-month"),
+  InternetService = relevel(InternetService, ref = "No"),
+  PaymentMethod = relevel(PaymentMethod, ref = "Mailed check")
+) |>
+  select(customerID, tenure, event, everything(), -Churn)
+
+nrow(telco)
+table(telco$event)
+
+```
+
+This shows that there were 7032 customers, where 1869 of them had canceled (26.6%), and the other 5163 were still subscribed when the data was collected. The full cleaning code  is in `scripts/data_cleaning.R`.
+
 ## Kaplan Meier Curves
+
+
 
 ## Log-rank test
 
