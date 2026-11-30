@@ -213,11 +213,56 @@ Kaplan-Meier shows what the curves look like, but not whether the differences ar
 
 ## Log-rank test
 
-**Cox proportional hazards regression**
+### **Cox proportional hazards regression**
 
 The log-rank test compares retention curves across groups. Cox regression lets us ask whether contract type is associated with churn after accounting for internet service, payment method, and senior status.
 
 The churn hazard is the rate at which customers are still subscribed at a given tenure cancel. A hazard ratio compares that rate between groups. A ratio of 1 indicates equal hazards, and a ratio below 1 indicates a lower estimated hazard than in the reference group.
+
+### Fit the Cox model
+
+`Surv(tenure, event)` gives the model each customer's observed subscription length and whether they canceled. We use month-to-month contracts as the reference group.
+
+```{r}
+library(survival)
+
+churn_cox <- coxph(
+  Surv(tenure, event) ~ Contract + InternetService +
+    PaymentMethod + SeniorCitizen,
+  data = telco
+)
+```
+
+### Interpret the hazard ratios
+
+Each dot in the forest plot shows an adjusted hazard ratio. The horizontal lines show 95% confidence intervals, and the dashed line at 1 marks equal hazards.
+
+```{r}
+#| echo: false
+#| fig-width: 9
+#| fig-height: 5
+
+ci <- summary(churn_cox)$conf.int
+rows <- seq_len(nrow(ci))
+
+dotchart(
+  ci[, "exp(coef)"],
+  labels = rownames(ci),
+  log = "x",
+  xlim = range(ci[, c("lower .95", "upper .95")], 1),
+  xlab = "Adjusted hazard ratio (log scale)",
+  main = "Factors associated with customer churn"
+)
+
+segments(ci[, "lower .95"], rows, ci[, "upper .95"], rows)
+abline(v = 1, lty = 2)
+```
+
+At the same tenure, customers recorded as having two-year contracts had an estimated **97.8% lower churn hazard** than month-to-month customers (HR = 0.0216, 95% CI 0.0158–0.0295), holding the other model variables fixed. This is an association in the fitted model.
+
+The **C-index was 0.817** on the data used to fit the model. Among comparable customer pairs, the model ranked the customer who canceled sooner as higher risk about 82% of the time.
+
+The Cox model assumes that hazard ratios stay constant across tenure. The next section checks that assumption.
 
 ## Checking assumptions and predicting churn time
 
