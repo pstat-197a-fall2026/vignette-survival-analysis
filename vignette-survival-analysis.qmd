@@ -173,7 +173,9 @@ $$
 \hat S(1) &= 1 - \frac{380}{7032} \\
 & = 0.946
 \end{aligned}
-$$ \### The overall curve
+$$ 
+
+### The overall curve
 
 `survfit()` repeats this for every month. The `~ 1` means one curve for all customers:
 
