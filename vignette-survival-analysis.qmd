@@ -2,7 +2,7 @@
 title: "Survival Analysis: Predicting Customer Churn"
 subtitle: "Kaplan-Meier curves, log-rank tests, and Cox proportional hazard models"
 author: "Abigaile Co, Khoi Huynh, Isaac Luna, Pranavi Gandikota"
-date: Fall 2026
+date: Dec 7, 2026
 format:
   html:
     toc: true
@@ -10,6 +10,8 @@ format:
     number-sections: true
     code-overflow: wrap
     embed-resources: true
+    code-fold: true
+    code-summary: "Show code"
 editor: visual
 execute:
   warning: false
@@ -17,21 +19,39 @@ execute:
 ---
 
 ## Introduction
-Subscription companies lose money every time a customer cancels, so it helps to know not just whether a customer will leave, but when. A customer likely to cancel next month needs attention now. One likely to cancel in five years can wait. Questions like "how long until something happens?" come up across many fields: how long patients survive after a treatment, how long a machine part lasts before failing, or how long an employee stays at a company. The set of methods built for these questions is called survival analysis, and the "something" is called the event.
 
-Survival analysis needs its own methods because of censoring. When the data is collected, many subjects haven't experienced the event yet. In our data, most customers are still subscribed, so we know how long they've stayed so far but not when, or if, they'll leave. Ordinary methods like linear or logistic regression either throw that information away or treat it incorrectly. Survival analysis uses every customer's time, whether they cancelled or not.
+Subscription companies lose money every time a customer cancels, so it helps to know not just **whether** a customer will leave, but **when**. A customer likely to cancel next month needs attention now; one likely to cancel in five years can wait.
 
-In this vignette we use survival analysis to answer two questions about customers of a telecom company:
+Questions like "how long until something happens?" come up across many fields: how long patients survive after a treatment, how long a machine part lasts before failing, or how long an employee stays at a company. The set of methods built for these questions is called survival analysis, and the "something" is called the event.
 
-When are customers likely to cancel?
-Which factors (contract type, internet service, payment method and senior status) make customers leave sooner?
+"How long until something happens" comes up in many fields:
 
-We build up the answer one method at a time:
+- how long patients survive after a treatment
+- how long a machine part lasts before failing
+- how long an employee stays at a company
 
-Kaplan-Meier curves estimate the probability that a customer is still subscribed after a given number of months, and let us compare those curves between groups.
-Log-rank tests check whether the differences between groups' curves are statistically significant.
-Cox proportional hazards regression estimates how much each factor raises or lowers the risk of cancelling, while adjusting for the others.
-Checking the Cox model's assumptions shows how to tell when the model can be trusted and how to fix it when it can't. We then use the fixed model to predict when individual customers are likely to cancel.
+The methods built for these questions are called **survival analysis**, and the "something" is called the **event**.
+
+### Why not just use regression?
+
+Survival analysis needs its own methods because of **censoring**. When the data is collected, many subjects haven't experienced the event yet. In our data, most customers are still subscribed, so we know how long they've stayed so far but not when (or if) they'll leave. Ordinary methods like linear or logistic regression either throw that information away or treat it incorrectly. Survival analysis uses every customer's time, whether they cancelled or not.
+
+### Our questions
+
+Using data from a telecom company, we answer two questions:
+
+1. **When** are customers likely to cancel?
+2. **Which factors** (contract type, internet service, payment method, and senior status) make customers leave sooner?
+
+### Roadmap
+
+| Step | Method | What it tells us |
+|------|--------|------------------|
+| 1 | Kaplan–Meier curves | Probability a customer is still subscribed after a given number of months, compared across groups |
+| 2 | Log-rank tests | Whether the differences between groups' curves are statistically significant |
+| 3 | Cox proportional hazards regression | How much each factor raises or lowers the risk of cancelling, adjusting for the others |
+| 4 | Checking assumptions | When the Cox model can be trusted, and how to fix it when it can't |
+| 5 | Prediction | When individual customers are likely to cancel |
 
 To follow along, you should be comfortable with basic R and with linear or logistic regression. No prior survival analysis is assumed. All of the code needed to reproduce the results is in the scripts/ folder, and scripts/replication-script.R runs everything from start to finish.
 
@@ -135,7 +155,6 @@ telco <- telco_raw |>
 
 nrow(telco)
 table(telco$event)
-
 ```
 
 This shows that there were 7032 customers, where 1869 of them had canceled (26.6%), and the other 5163 were still subscribed when the data was collected. The full cleaning code is in `scripts/data_cleaning.R`.
@@ -173,7 +192,7 @@ $$
 \hat S(1) &= 1 - \frac{380}{7032} \\
 & = 0.946
 \end{aligned}
-$$ 
+$$
 
 ### The overall curve
 
@@ -220,10 +239,33 @@ ggsurvplot(
 
 About 30% of month-to-month customers cancel within a year (median 35 months), while two-year customers barely cancel at all ($\hat S(72) = 0.94$). Part of this is the contract locking in, and customers who typically choose longer contracts more often to be committed than those who are just on monthly plans.
 
-The same code works for any other variable. Just swap `Contract` for `InternetService`, `PaymentMethod`, or `SeniorCitizen`. Running these shows:
+The same code works for any other variable. Just swap `Contract` for another after the `~`. Payment method is a good example, because not every group seperates as cleanly as contract type:
+
+```{r}
+km_payment <- survfit(Surv(tenure, event) ~ PaymentMethod, data = telco)
+
+p_payment <- ggsurvplot(
+  km_payment, data = telco,
+  conf.int = TRUE, risk.table = TRUE, risk.table.height = 0.3,
+  legend.title = "Payment", legend.labs = c("Mailed check", "Bank transfer", "Credit card", "Electronic check"),
+  xlab = "Months subscribed", ylab = "Probability still subscribed",
+  break.time.by = 12, title = "Survival by payment method",
+  ggtheme = theme_bw()
+)
+p_payment
+```
+
+Electronic check customers cancel the most (median 47 months), while the bank transfer and credit card curves nearly overlap. When curves sit on top of each other like this, the groups may not really be different at all.
+
+Since the bank transfer and credit card curves are almost on top of each other, they are tough to read. We can split them into seperate panels with `facet_wrap()`.
+
+```{r}
+p_payment$plot + facet_wrap(~ strata, ncol = 2)
+```
+
+Running the same code for the other variable shows:
 
 - **Internet Services**: fiber optic customers cancel the most (median 65 months). Only 42% remain at 72 months, compared with 90% of customers with no internet.
-- **Payment methods:** electronic check customers cancel the most (median 47 months). Bank transfer and credit card curves nearly overlap.
 - **Senior citizens:** Seniors cancel more (median 65 months), and the gap grows over time.
 
 ### Limitations of Kaplan-Meier
@@ -314,7 +356,7 @@ For contract and internet service every group differs from every other group. Fo
 - The test loses power when curves cross or converge. For example, mailed check customers (308 observed vs 327 expected) have many early cancellations but fewer later ones, so they cancel out.
 - It only tests the total number of cancellations and doesn't take into account the shape of the curve.
 
-## Cox proportional hazards regression 
+## Cox proportional hazards regression
 
 The log-rank test compares retention curves across groups. Cox regression lets us ask whether contract type is associated with churn after accounting for internet service, payment method, and senior status.
 
