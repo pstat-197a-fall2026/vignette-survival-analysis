@@ -48,7 +48,9 @@ p_overall <- ggsurvplot(
 # dashed line at 0.5 so you can see the curve never reaches it
 p_overall$plot <- p_overall$plot +
   geom_hline(yintercept = 0.5, linetype = "dashed", color = "grey")
+
 p_overall
+
 
 # How to understand the graph: The curve steps down every month someone cancels
 # The "+" marks the customers who has not canceled yet
@@ -70,6 +72,8 @@ p_contract <- ggsurvplot(
   break.time.by = 12, title = "Survival by contract type",
   ggtheme = theme_bw()
 )
+
+p_contract
 
 # This is the biggest difference of all four variables.
 # Month-to-month customers cancel fast: about 30% are gone in the first year.
@@ -94,6 +98,8 @@ p_internet <- ggsurvplot(
   ggtheme = theme_bw()
 )
 
+p_internet
+
 # fiber optic customers cancel the most. They are the only groups whose curve crosses 0.5
 # At 72 months about 42% of fiber customers are still around, compared with 72% for DSL and 
 # 90% for customers with no internet
@@ -114,6 +120,14 @@ p_payment <- ggsurvplot(
   ggtheme = theme_bw()
 )
 
+p_payment
+
+# Since there is a lot of overlap with the curves, we can split the plot
+# into 4 panels, one per payment method.
+ 
+p_payment_facet <- p_payment$plot + facet_wrap(~ strata, ncol = 2)
+p_payment_facet
+
 # Electronic check customers cancel way more than everyone else (median 47 months)
 # Bank transfer and credit card (both automatic) are basically on top of each other
 # Mailed check customers have a big drop in month 1 and then level off
@@ -132,6 +146,7 @@ p_senior <- ggsurvplot(
   break.time.by = 12, title = "Survival by senior citizen status",
   ggtheme = theme_bw()
 )
+p_senior
 
 # Senior citizens cancel more. Their curve crosses 0.5 at 65 months while the non-senior curve never does,
 # and the gap gets bigger over time
@@ -157,4 +172,5 @@ save_km(p_overall, "figure/fig-km-overall.png", height = 6)
 save_km(p_contract, "figure/fig-km-contract.png")
 save_km(p_internet, "figure/fig-km-internet.png")
 save_km(p_payment, "figure/fig-km-payment.png", height = 7)
+save_km(p_payment_facet, "figure/fig-km-payment-facet.png", height = 7)
 save_km(p_senior, "figure/fig-km-senior.png", height = 6)
